@@ -48,7 +48,7 @@ shows that the pipeline works; its numbers must not be reported.
 ## Reproducing the paper's experiments on real data
 
 1. **Get the carbon data** by following [`data/README.md`](data/README.md):
-   free Electricity Maps account, hourly CSV datasets for the six zones, put them
+   free Electricity Maps account, hourly 2024 CSV datasets for the five zones, put them
    in `data/raw/`, then
    ```bash
    python scripts/prepare_electricitymaps.py --config configs/real.yaml

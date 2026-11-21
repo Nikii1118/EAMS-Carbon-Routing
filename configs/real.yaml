@@ -7,6 +7,9 @@
 #   - energy.dynamic_watts_per_busy_core with a cited value
 #   - region price values with your pricing source
 # demo_mean / demo_amp are ignored when carbon.source is electricitymaps_csv.
+# Five zones = the free tier's five dataset downloads. To add Oregon
+# (us-west-2, zone US-NW-BPAT), copy its line from configs/demo.yaml and add the
+# matching column to data/rtt_template.csv.
 
 name: real
 start: "2024-01-01T00:00:00Z"
@@ -25,7 +28,6 @@ carbon:
 regions:                   # cores = capacity reserved for this application per region
   - {id: us-east-1,    name: N. Virginia, zone: US-MIDA-PJM, lat: 39.04, lon: -77.49,  cores: 64, pue: 1.15, price: 1.00, demo_mean: 380, demo_amp: 0.10}
   - {id: ca-central-1, name: Montreal,    zone: CA-QC,       lat: 45.50, lon: -73.57,  cores: 32, pue: 1.15, price: 1.08, demo_mean: 35,  demo_amp: 0.10}
-  - {id: us-west-2,    name: Oregon,      zone: US-NW-BPAT,  lat: 45.84, lon: -119.70, cores: 64, pue: 1.15, price: 1.00, demo_mean: 110, demo_amp: 0.25}
   - {id: eu-central-1, name: Frankfurt,   zone: DE,          lat: 50.11, lon: 8.68,    cores: 64, pue: 1.15, price: 1.12, demo_mean: 350, demo_amp: 0.20}
   - {id: eu-west-3,    name: Paris,       zone: FR,          lat: 48.86, lon: 2.35,    cores: 24, pue: 1.15, price: 1.15, demo_mean: 45,  demo_amp: 0.20}
   - {id: eu-north-1,   name: Stockholm,   zone: SE-SE3,      lat: 59.33, lon: 18.07,   cores: 24, pue: 1.15, price: 1.05, demo_mean: 25,  demo_amp: 0.20}
