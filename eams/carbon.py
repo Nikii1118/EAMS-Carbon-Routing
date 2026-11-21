@@ -32,7 +32,7 @@ def load_hourly(ccfg: dict, regions, start: pd.Timestamp, days: float, root: Pat
     src = ccfg.get("source", "demo")
     if src == "demo":
         return demo_hourly(regions, hours, seed=int(ccfg.get("seed", 1)))
-    if src == "electricitymaps_csv":
+    if src in ("processed_csv", "electricitymaps_csv"):
         path = root / ccfg.get("csv", "data/processed/carbon_hourly.csv")
         if not path.exists():
             raise FileNotFoundError(

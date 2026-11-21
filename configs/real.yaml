@@ -18,7 +18,7 @@ epoch_minutes: 15          # control epoch: one routing plan per epoch
 rho_max: 0.8               # capacity headroom used by eligibility + capacity constraints
 
 carbon:
-  source: electricitymaps_csv
+  source: processed_csv
   csv: data/processed/carbon_hourly.csv
   signal: direct           # used by prepare_electricitymaps.py: direct (operational) | lca
   seed: 1

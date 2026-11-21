@@ -4,12 +4,39 @@ Nothing in this folder is committed except this README and templates. Raw data
 is downloaded by each user under the providers' own terms; scripts turn it into
 the processed inputs the simulator reads.
 
-## 1. Carbon intensity - Electricity Maps (required for `configs/real.yaml`)
+## 1. Carbon intensity
 
-The **free API tier only returns the last 24 hours**, so it cannot provide a
-multi-month trace. Use the **free historical CSV datasets** instead:
+Two real-data routes. **Option A needs no account and is the default.**
 
-1. Create a free account at <https://portal.electricitymaps.com/datasets>.
+### Option A - CarbonCast open dataset (no account) -> `configs/real_carboncast.yaml`
+
+[CarbonCast](https://github.com/UMass-LIDS/CarbonCast) (UMass Amherst, Apache-2.0)
+publishes **hourly carbon intensity for 2020-2021** for 13 grids, computed from
+public generation data (US EIA Hourly Electric Grid Monitor, ENTSO-E) with
+per-source emission factors:
+PJM, NYISO, ISNE, BPAT, CISO, ERCO, FPL (US); DE, SE, NL, PL, ES (Europe); AUS_QLD.
+
+```bash
+python scripts/prepare_carboncast.py --config configs/real_carboncast.yaml
+```
+The script sparse-clones only the emissions CSVs (a few MB) into
+`data/raw/CarbonCast/`, writes `data/processed/carbon_hourly.csv` and a coverage
+report, and records checksums of the exact files used.
+
+Notes for the paper: the intensity is **production-based** (it ignores
+imports), and `signal: direct` uses operational emission factors (`lca` uses
+life-cycle factors). Cite the CarbonCast papers (Maji, Shenoy, Sitaraman -
+ACM BuildSys 2022; ACM SIGENERGY Energy Informatics Review 2023) and the
+underlying EIA / ENTSO-E data.
+
+### Option B - Electricity Maps -> `configs/real.yaml`
+
+Electricity Maps has **discontinued its CSV dataset downloads for general
+users**. Approved **academic** accounts (signed up with an institutional email,
+academic licence activated in the portal) can still download CSVs. The free API
+only returns the last 24 hours. If you have academic access:
+
+1. Log in to the Electricity Maps portal with your academic account.
 2. For each zone in `configs/real.yaml`, download the **hourly** dataset for
    **2024** (Year = 2024, Granularity = Hourly):
 
@@ -22,8 +49,7 @@ multi-month trace. Use the **free historical CSV datasets** instead:
    | eu-north-1 | Stockholm | `SE-SE3` |
 
    Check each zone key on the portal before downloading (search by name). The
-   free tier allows **5 dataset downloads**, which is exactly these five zones -
-   pick the right year and granularity before clicking download. Oregon
+   Pick the right year and granularity before clicking download. Oregon
    (`US-NW-BPAT`) is in `configs/demo.yaml` and can be added if you have more
    downloads.
    Which grid zone a cloud region draws from is an assumption - state it in the

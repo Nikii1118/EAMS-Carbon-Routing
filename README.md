@@ -24,10 +24,12 @@ eams/            simulator package
   cli.py         experiments: main, ablation, pareto, sensitivity, scalability
 configs/
   demo.yaml      runs with no downloads (SYNTHETIC carbon - pipeline check only)
-  real.yaml      the paper scenario on real Electricity Maps data
+  real_carboncast.yaml  10 grids, real hourly 2021 data (open CarbonCast dataset)
+  real.yaml      same idea on Electricity Maps data (academic access)
   three_region_shifted.yaml  small 3-region scenario with constructed traces (sanity check)
 scripts/
-  prepare_electricitymaps.py   raw Electricity Maps CSVs -> data/processed/carbon_hourly.csv
+  prepare_carboncast.py        open CarbonCast data -> data/processed/carbon_hourly.csv
+  prepare_electricitymaps.py   Electricity Maps CSVs -> data/processed/carbon_hourly.csv
   fetch_electricitymaps_api.py last-24h live data via the free API (optional)
 data/README.md   exactly which files to download and from where
 tests/           correctness tests (latency model vs Monte Carlo, LP constraints, ...)
@@ -47,17 +49,18 @@ shows that the pipeline works; its numbers must not be reported.
 
 ## Reproducing the paper's experiments on real data
 
-1. **Get the carbon data** by following [`data/README.md`](data/README.md):
-   free Electricity Maps account, hourly 2024 CSV datasets for the five zones, put them
-   in `data/raw/`, then
+1. **Get the carbon data** (see [`data/README.md`](data/README.md)). No account
+   needed with the open CarbonCast dataset (10 grids, hourly, 2020-2021):
    ```bash
-   python scripts/prepare_electricitymaps.py --config configs/real.yaml
+   python scripts/prepare_carboncast.py --config configs/real_carboncast.yaml
    ```
+   With Electricity Maps academic access, use `scripts/prepare_electricitymaps.py`
+   and `configs/real.yaml` instead.
 2. **(Recommended) Use measured RTTs** in `data/processed/rtt_ms.csv` and set
    `network.model: csv` (see `data/README.md`).
 3. **Run everything:**
    ```bash
-   make all CONFIG=configs/real.yaml       # or: python -m eams.cli all --config configs/real.yaml
+   make all CONFIG=configs/real_carboncast.yaml   # or: python -m eams.cli all --config configs/real_carboncast.yaml
    ```
    `--days 7` gives a quick run.
 
@@ -137,5 +140,6 @@ If the repository must be shared anonymously, link an anonymised mirror such as
 for a citable DOI.
 
 ## Licence
-Code: MIT (see `LICENSE`). Carbon data: © Electricity Maps, ODbL. It is not
-redistributed here; see `data/README.md`.
+Code: MIT (see `LICENSE`). Carbon data is not redistributed here: CarbonCast
+data is Apache-2.0 (fetched by script), Electricity Maps data is ODbL; see
+`data/README.md`.
