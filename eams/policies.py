@@ -8,6 +8,11 @@ Policies
 latency_only   nearest eligible region first, spill to the next-nearest on capacity
 carbon_only    lowest *observed* carbon intensity among SLO-eligible regions, every
                epoch, no smoothing / hysteresis / cost budget
+static_best    the optimal TIME-INVARIANT plan: the per-epoch LP solved on each
+               region's horizon-average carbon intensity (no switching cost). The
+               strongest static baseline - it generalises "pick one fixed region"
+               to the best fixed fractional assignment. The EAMS-vs-static_best gap
+               is exactly the value of adapting to time-varying carbon.
 eams_greedy    weighted score (alpha*carbon + beta*RTT + gamma*price, each min-max
                normalised) with smoothing and hysteresis (fast path)
 eams_lp        per-epoch LP (minimise carbon + switching cost s.t. SLO eligibility,
@@ -200,7 +205,7 @@ def solve_lp(lam, c_hat, x_prev, sc: Scenario, st: Static, budget: float | None,
 @dataclass
 class PolicyConfig:
     name: str
-    kind: str                         # latency_only | carbon_only | eams_greedy | eams_lp | eams | oracle
+    kind: str                         # latency_only | carbon_only | static_best | eams_greedy | eams_lp | eams | oracle
     estimator: str = "ema"            # ema | last
     half_life_h: float = 3.0
     hysteresis_rel: float = 0.02      # epsilon: min predicted relative carbon saving to change plan
@@ -218,6 +223,7 @@ class Policy:
         self.pc, self.sc, self.st = pc, sc, st
         self.est = CarbonEstimator(pc.estimator, pc.half_life_h, sc.epoch_minutes)
         self.c_at_last_lp = None
+        self._c_avg = None                # horizon-average carbon, for static_best
 
     def decide(self, t: int, lam: np.ndarray, x_prev: np.ndarray | None):
         sc, st, pc = self.sc, self.st, self.pc
@@ -234,6 +240,20 @@ class Policy:
             c = sc.carbon_obs[t]
             score = np.broadcast_to((sc.energy_kwh_per_req[:, None] * sc.pue[None, :] * c[None, :])[None], st.eligible.shape)
             return greedy_fill(score.copy(), lam, sc, st), info
+
+        if pc.kind == "static_best":
+            # best time-INVARIANT plan: LP on the horizon-average intensity, held
+            # fixed (same objective coefficients every epoch, no switching cost).
+            if self._c_avg is None:
+                self._c_avg = sc.carbon_true.mean(axis=0)
+            x, li = solve_lp(lam, self._c_avg, None, sc, st, budget, 0.0, pc.latency_weight)
+            info.update(solver="lp", solve_ms=li["solve_ms"])
+            if x is None and budget is not None:
+                x, li = solve_lp(lam, self._c_avg, None, sc, st, None, 0.0, pc.latency_weight)
+                info["budget_relaxed"] = True
+            if x is None:
+                x, info["fallback"] = lat_x, True
+            return x, info
 
         if pc.kind == "oracle":
             x, li = solve_lp(lam, sc.carbon_true[t], None, sc, st, budget, 0.0, pc.latency_weight)
@@ -300,6 +320,7 @@ def default_policies(extra: dict | None = None) -> list[PolicyConfig]:
     return [
         PolicyConfig("Latency-only", "latency_only"),
         PolicyConfig("Carbon-only", "carbon_only", cost_budget_mult=None),
+        PolicyConfig("Static-best", "static_best", **{k: v for k, v in e.items() if k == "cost_budget_mult"}),
         PolicyConfig("EAMS-greedy", "eams_greedy", **e),
         PolicyConfig("EAMS", "eams", **e),
         PolicyConfig("Oracle", "oracle", **{k: v for k, v in e.items() if k == "cost_budget_mult"}),

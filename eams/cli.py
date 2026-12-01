@@ -176,6 +176,71 @@ def cmd_sensitivity(config, root):
     return df
 
 
+# Parameter sweeps that stress-test the controller's assumptions. Each point
+# runs [Latency-only, EAMS] so carbon_reduction_pct is measured in-run.
+ROB_SWEEPS = {
+    "hysteresis_rel": [0.0, 0.01, 0.02, 0.05, 0.10],      # epsilon_h
+    "switch_penalty": [0.0, 0.1, 0.5, 1.0, 2.0],          # eta
+    "observation_lag_hours": [0, 1, 3, 6],                # ell
+    "observation_noise_rel": [0.0, 0.05, 0.10, 0.20],     # signal noise
+    "rho_max": [0.6, 0.7, 0.8, 0.9],                      # capacity headroom
+}
+
+
+def _rob_override(param: str, v) -> dict:
+    if param in ("hysteresis_rel", "switch_penalty", "lp_every", "cost_budget_mult"):
+        return {"policy": {param: v}}
+    if param in ("observation_lag_hours", "observation_noise_rel", "observation_bias_rel"):
+        return {"carbon": {param: v}}
+    if param == "rho_max":
+        return {"rho_max": v}
+    raise ValueError(param)
+
+
+def cmd_robustness(config, root):
+    base = _load(config)
+    out = _out(base, root)
+
+    def _latency_baseline(rho=None):
+        """Latency-only carbon and cost. Independent of every swept parameter
+        except rho_max (it ignores the carbon signal entirely), so we reuse it."""
+        sc = _load(config, {"rho_max": rho} if rho is not None else None)
+        tab, _, _ = run_all([PolicyConfig("Latency-only", "latency_only")], sc, build_static(sc))
+        return float(tab.loc["Latency-only", "carbon_kg"]), float(tab.loc["Latency-only", "cost"])
+
+    base_c, base_cost = _latency_baseline()
+    rows = []
+    for param, values in ROB_SWEEPS.items():
+        for v in values:
+            sc = _load(config, _rob_override(param, v))
+            st = build_static(sc)
+            eams = next(p for p in default_policies(_eams_kwargs(sc)) if p.name == "EAMS")
+            tab, _, _ = run_all([eams], sc, st)
+            r = tab.loc["EAMS"]
+            lat_c, lat_cost = _latency_baseline(v) if param == "rho_max" else (base_c, base_cost)
+            rows.append({
+                "param": param, "value": v,
+                "carbon_reduction_pct": 100 * (1 - r["carbon_kg"] / lat_c),
+                "slo_viol_epoch_pct": float(r["slo_viol_epoch_pct"]),
+                "slo_viol_req_pct": float(r["slo_viol_req_pct"]),
+                "route_changes": int(r["route_changes"]),
+                "stability_pct": float(r["stability_pct"]),
+                "churn_pct": float(r["churn_pct"]),
+                "p95_mean_ms": float(r["p95_mean_ms"]),
+                "cost_rel": float(r["cost"] / lat_cost),
+                "fallbacks": int(r["fallbacks"]),
+            })
+            print(f"{param}={v}: carbon {rows[-1]['carbon_reduction_pct']:.1f}%, "
+                  f"SLO(epoch) {r['slo_viol_epoch_pct']:.2f}%, routes {int(r['route_changes'])}, "
+                  f"stab {r['stability_pct']:.1f}%, fallbacks {int(r['fallbacks'])}")
+    df = pd.DataFrame(rows)
+    df.to_csv(out / "table_robustness.csv", index=False)
+    (out / "table_robustness.md").write_text(df.round(3).to_markdown(index=False))
+    plots.robustness(df, out)
+    _provenance(out, base, "robustness")
+    return df
+
+
 def synthetic_scenario(U: int, S: int, R: int, seed: int = 0) -> Scenario:
     rng = np.random.default_rng(seed)
     regions = [Region(f"r{i}", f"r{i}", "-", 0, 0, cores=int(rng.integers(32, 129)), pue=1.15,
@@ -222,7 +287,7 @@ def cmd_scalability(root, services=(10, 50, 100, 500, 1000), regions=(5, 10, 20)
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["main", "ablation", "pareto", "sensitivity", "scalability", "all"])
+    ap.add_argument("command", choices=["main", "ablation", "pareto", "sensitivity", "robustness", "scalability", "all"])
     ap.add_argument("--config", default="configs/demo.yaml")
     ap.add_argument("--days", type=float, help="override evaluation length (quick runs)")
     a = ap.parse_args()
@@ -238,6 +303,8 @@ def main():
         cmd_pareto(a.config, root)
     if a.command in ("sensitivity", "all"):
         cmd_sensitivity(a.config, root)
+    if a.command in ("robustness", "all"):
+        cmd_robustness(a.config, root)
     if a.command in ("scalability", "all"):
         cmd_scalability(root)
     print(f"\ndone in {time.time() - t0:.0f}s")
