@@ -40,8 +40,8 @@ tests/           correctness tests (latency model vs Monte Carlo, LP constraints
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-pytest -q                                            # 5 tests
-python -m eams.cli main --config configs/demo.yaml   # ~1 min, results/demo/
+python -m pytest -q                              # 5 tests
+python -m eams.cli main --config configs/demo.yaml  
 ```
 
 The demo uses **synthetic** carbon traces and prints a warning saying so. It
